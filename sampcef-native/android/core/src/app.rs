@@ -575,7 +575,7 @@ impl App {
                 self.manager.lock().load_url(browser, &url);
             }
 
-            Event::Connect(..) | Event::Terminate => (),
+            Event::Connect(..) | Event::Disconnect | Event::Terminate => (),
         }
     }
 
