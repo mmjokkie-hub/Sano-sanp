@@ -1,0 +1,204 @@
+name: Build News RP Client & Server Deliverables
+
+on:
+  push:
+    branches:
+      - main
+      - master
+      - cef-merge
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-cef-client-apk:
+    name: Build CEF Client APK (armeabi-v7a)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Rust stable + armeabi-v7a target
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: stable
+          targets: armv7-linux-androideabi
+
+      - name: Cache Cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: cargo-android-${{ runner.os }}-${{ hashFiles('sampcef-native/Cargo.lock') }}
+          restore-keys: |
+            cargo-android-${{ runner.os }}-
+
+      - name: Install Android SDK platforms, NDK & build-tools
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(command -v sdkmanager || find "$SDK_ROOT" -name sdkmanager -type f 2>/dev/null | head -n 1)"
+          fi
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-34" "platforms;android-35" "build-tools;34.0.0" "ndk;26.3.11579264"
+          NDK_PATH="$SDK_ROOT/ndk/26.3.11579264"
+          if [ ! -d "$NDK_PATH" ]; then
+            NDK_PATH="${ANDROID_NDK_LATEST_HOME:-}"
+          fi
+          echo "ANDROID_NDK_HOME=$NDK_PATH" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$NDK_PATH" >> "$GITHUB_ENV"
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Build libsampcef.so (armeabi-v7a, API 21)
+        working-directory: sampcef-native
+        run: |
+          cargo ndk -t armv7-linux-androideabi -P 21 -o ../sampcef-runtime/src/main/jniLibs build -p cef-android --release --locked
+          STRIP="$(find "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt" -name 'llvm-strip*' -type f 2>/dev/null | head -n 1 || true)"
+          if [ -n "$STRIP" ]; then
+            "$STRIP" --strip-unneeded ../sampcef-runtime/src/main/jniLibs/armeabi-v7a/libsampcef.so
+          fi
+          ls -lh ../sampcef-runtime/src/main/jniLibs/armeabi-v7a/libsampcef.so
+
+      - name: Build native libSAMP.so with NDK (armeabi-v7a)
+        working-directory: jni
+        run: |
+          "$ANDROID_NDK_HOME/ndk-build" -j"$(nproc)" NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=jni/Android.mk NDK_APPLICATION_MK=jni/Application.mk
+          cp -f libs/armeabi-v7a/libSAMP.so ../app/src/main/jniLibs/armeabi-v7a/libSAMP.so
+          ls -lh ../app/src/main/jniLibs/armeabi-v7a/libSAMP.so
+
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Build News RP CEF Debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Upload CEF Client APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: news-rp-cef-armeabi-v7a-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+  build-cef-server-plugin-linux:
+    name: Build SA-MP CEF Server Plugin (Linux i686 + cef.inc)
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable + i686-unknown-linux-gnu
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: stable
+          targets: i686-unknown-linux-gnu
+
+      - name: Install i386 C/C++ toolchain deps
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install -y build-essential g++-multilib
+
+      - name: Build cef-samp.so + bundle cef.inc & TV test page
+        run: |
+          cd sampcef-native
+          cargo build --package cef-server --release --target i686-unknown-linux-gnu --locked
+          cd ..
+          mkdir -p dist-server
+          strip -s sampcef-native/target/i686-unknown-linux-gnu/release/libcef_server.so -o dist-server/cef-samp.so
+          cp -f server_files/cef.inc dist-server/cef.inc
+          cp -f server_files/TV_PAWN_INTEGRATION_NOTES.md dist-server/TV_PAWN_INTEGRATION_NOTES.md
+          mkdir -p dist-server/tv-test
+          cp -f app/src/main/assets/cef/assets/tv-test/index.html dist-server/tv-test/index.html
+
+      - name: Upload Server Plugin + cef.inc + TV Test Page
+        uses: actions/upload-artifact@v4
+        with:
+          name: samp-cef-server-plugin-linux-and-inc
+          path: dist-server/
+          if-no-files-found: error
+
+  build-cef-server-plugin-windows:
+    name: Build SA-MP CEF Server Plugin (Windows i686)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable + i686-pc-windows-msvc
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: stable
+          targets: i686-pc-windows-msvc
+
+      - name: Build cef.dll + bundle cef.inc
+        shell: bash
+        run: |
+          cd sampcef-native
+          cargo build --release --package cef-server --target i686-pc-windows-msvc --locked
+          cd ..
+          mkdir -p dist-server-win
+          cp -f sampcef-native/target/i686-pc-windows-msvc/release/cef_server.dll dist-server-win/cef.dll
+          cp -f server_files/cef.inc dist-server-win/cef.inc
+          cp -f server_files/TV_PAWN_INTEGRATION_NOTES.md dist-server-win/TV_PAWN_INTEGRATION_NOTES.md
+
+      - name: Upload Windows Server Plugin + cef.inc
+        uses: actions/upload-artifact@v4
+        with:
+          name: samp-cef-server-plugin-windows-and-inc
+          path: dist-server-win/
+          if-no-files-found: error
+
+  build-cleo-variant:
+    name: CLEO Variant Build (Blocked - Missing Source/Offsets)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Report missing CLEO SDK & GTA 2.00 offsets
+        run: |
+          echo "ERROR: Cannot build separate CLEO APK variant cleanly."
+          echo "Cause 1: Neither Source_Code_Samp nor samp-cef-android-port includes libcleo.so, CLEO Android NDK source, or CSI/CSA script loader code."
+          echo "Cause 2: CLEO requires exact verified GTA San Andreas Android 2.00 (armeabi-v7a) opcode & thread memory offsets, which are not present and must NOT be guessed."
+          echo "Next step: Supply a verified GTA 2.00 CLEO Android NDK source/library to enable this separate APK build."
+          exit 1
+
+  build-monetloader-variant:
+    name: MonetLoader Variant Build (Blocked - Missing Source/Offsets)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Report missing MonetLoader SDK & GTA 2.00 offsets
+        run: |
+          echo "ERROR: Cannot build separate MonetLoader APK variant cleanly."
+          echo "Cause 1: app/src/main/jniLibs/armeabi-v7a/libluajit-5.1.so belongs to HostShellEngine (local open.mp server hosting), NOT MonetLoader."
+          echo "Cause 2: Neither repository contains MonetLoader Android native libraries, Java loader hooks, or verified GTA 2.00 memory/hook tables."
+          echo "Next step: Supply official MonetLoader armeabi-v7a SDK/libraries targeting GTA 2.00 to enable this separate APK build."
+          exit 1

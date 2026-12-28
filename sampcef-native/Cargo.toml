@@ -1,0 +1,16 @@
+[workspace]
+resolver = "3"
+members = [
+    "messages",
+    "network",
+    "server-core",
+    "server",
+    "openmp-component",
+    "android/core",
+    "cef-api",
+]
+
+
+[profile.release]
+# lto = true
+opt-level = "z"

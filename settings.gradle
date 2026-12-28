@@ -1,0 +1,12 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "Medusa"
+include ':app'
+include ':prdownloader'
+include ':sampcef'
+project(':sampcef').projectDir = file('sampcef-runtime')

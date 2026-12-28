@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>News RP World TV</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: #070b14;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+    .screen {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      background: #020617;
+      overflow: hidden;
+    }
+    video, iframe, canvas#signalCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      object-fit: cover;
+      display: none;
+    }
+    canvas#signalCanvas.active,
+    video.active,
+    iframe.active {
+      display: block;
+    }
+    .hud-badge {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      z-index: 4;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      pointer-events: none;
+    }
+    .admin-bar {
+      display: none;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      padding: 10px 12px;
+      background: #0f172a;
+      border-top: 1px solid #1e293b;
+      z-index: 10;
+    }
+    body.preview-mode .admin-bar {
+      display: flex;
+    }
+    .admin-bar input {
+      flex: 1 1 220px;
+      min-height: 40px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      background: #020617;
+      color: #f8fafc;
+      font-size: 14px;
+    }
+    .btn {
+      min-height: 40px;
+      padding: 8px 14px;
+      border: 0;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+      background: #0284c7;
+    }
+    .btn.send { background: #059669; }
+    .btn.alt { background: #334155; }
+    .btn.close { background: #dc2626; }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="screen">
+      <div class="hud-badge" id="channelBadge">NEWS RP TV · OBJECT 19786 READY</div>
+      <canvas id="signalCanvas" class="active"></canvas>
+      <video id="tvVideo" autoplay loop playsinline controls></video>
+      <iframe id="tvFrame" allow="autoplay; fullscreen; encrypted-media" referrerpolicy="no-referrer"></iframe>
+    </div>
+
+    <div class="admin-bar" id="adminBar">
+      <input id="urlInput" type="url" placeholder="Enter website or direct .mp4/.webm video URL..." value="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4" />
+      <button class="btn" id="previewBtn" type="button">Preview</button>
+      <button class="btn alt" id="signalBtn" type="button">Test Card</button>
+      <button class="btn send" id="sendBtn" type="button">Send to TV (19786)</button>
+      <button class="btn close" id="closeBtn" type="button">Close</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var canvas = document.getElementById('signalCanvas');
+      var video = document.getElementById('tvVideo');
+      var frame = document.getElementById('tvFrame');
+      var badge = document.getElementById('channelBadge');
+      var urlInput = document.getElementById('urlInput');
+
+      var currentUrl = params.get('url') || '';
+      var isPreview = params.get('mode') === 'preview';
+      if (isPreview) {
+        document.body.classList.add('preview-mode');
+      }
+
+      function setMode(mode) {
+        isPreview = mode === 'preview';
+        document.body.classList.toggle('preview-mode', isPreview);
+      }
+
+      function isVideoUrl(url) {
+        return /\.(mp4|webm|m3u8|ogg|mov)(\?.*)?$/i.test(url);
+      }
+
+      function clearMedia() {
+        canvas.classList.remove('active');
+        video.classList.remove('active');
+        frame.classList.remove('active');
+        try { video.pause(); } catch (e) {}
+        video.removeAttribute('src');
+        frame.removeAttribute('src');
+      }
+
+      function showTestSignal() {
+        clearMedia();
+        currentUrl = '';
+        canvas.classList.add('active');
+        badge.textContent = 'NEWS RP TV · LIVE TEST SIGNAL';
+      }
+
+      function loadMedia(url, title) {
+        if (!url) {
+          showTestSignal();
+          return;
+        }
+        currentUrl = String(url).trim();
+        urlInput.value = currentUrl;
+        clearMedia();
+
+        if (isVideoUrl(currentUrl)) {
+          video.classList.add('active');
+          video.src = currentUrl;
+          video.muted = false;
+          video.play().catch(function () {
+            video.muted = true;
+            video.play().catch(function () {});
+          });
+          badge.textContent = (title || 'TV VIDEO') + ' · ' + currentUrl;
+        } else {
+          frame.classList.add('active');
+          frame.src = currentUrl;
+          badge.textContent = (title || 'TV WEB') + ' · ' + currentUrl;
+        }
+      }
+
+      // Animated test signal canvas (works offline directly on 3D object 19786)
+      var ctx = canvas.getContext('2d');
+      var bars = ['#e2e8f0', '#facc15', '#22d3ee', '#4ade80', '#e879f9', '#f87171', '#38bdf8'];
+      var tick = 0;
+      function drawSignal() {
+        if (canvas.classList.contains('active') && ctx) {
+          var w = canvas.width = canvas.clientWidth || 640;
+          var h = canvas.height = canvas.clientHeight || 360;
+          var bw = w / bars.length;
+          for (var i = 0; i < bars.length; i++) {
+            ctx.fillStyle = bars[i];
+            ctx.fillRect(i * bw, 0, Math.ceil(bw), h * 0.72);
+          }
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(0, h * 0.72, w, h * 0.28);
+
+          var pulse = 0.5 + 0.5 * Math.sin(tick * 0.08);
+          ctx.fillStyle = 'rgba(14, 165, 233, ' + (0.25 + pulse * 0.35) + ')';
+          ctx.fillRect(0, h * 0.72, w * ((tick % 180) / 180), 6);
+
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = 'bold ' + Math.max(18, Math.round(h * 0.08)) + 'px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('NEWS RP SURVIVAL TV · ' + new Date().toLocaleTimeString(), w / 2, h * 0.87);
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = Math.max(12, Math.round(h * 0.045)) + 'px monospace';
+          ctx.fillText('CEF 3D OBJECT RENDER ACTIVE (OBJECT 19786)', w / 2, h * 0.95);
+          tick++;
+        }
+        requestAnimationFrame(drawSignal);
+      }
+      requestAnimationFrame(drawSignal);
+
+      document.getElementById('previewBtn').addEventListener('click', function () {
+        loadMedia(urlInput.value, 'ADMIN PREVIEW');
+      });
+
+      document.getElementById('signalBtn').addEventListener('click', function () {
+        showTestSignal();
+      });
+
+      document.getElementById('sendBtn').addEventListener('click', function () {
+        var target = urlInput.value.trim();
+        if (window.cef && typeof window.cef.emit === 'function') {
+          window.cef.emit('tv:send', target || 'sampcef://assets/tv-test/index.html');
+        }
+      });
+
+      document.getElementById('closeBtn').addEventListener('click', function () {
+        if (window.cef) {
+          if (typeof window.cef.set_focus === 'function') window.cef.set_focus(false);
+          if (typeof window.cef.hide === 'function') window.cef.hide(true);
+          if (typeof window.cef.emit === 'function') window.cef.emit('tv:preview_close', '');
+        }
+      });
+
+      if (window.cef && typeof window.cef.on === 'function') {
+        window.cef.on('tv:load', function (url, title) {
+          loadMedia(url, title || 'NEWS RP TV');
+        });
+        window.cef.on('tv:mode', function (mode) {
+          setMode(mode);
+        });
+      }
+
+      if (currentUrl) {
+        loadMedia(currentUrl, isPreview ? 'ADMIN PREVIEW' : 'NEWS RP TV');
+      } else {
+        showTestSignal();
+      }
+    })();
+  </script>
+</body>
+</html>
