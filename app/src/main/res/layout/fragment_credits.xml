@@ -71,7 +71,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     android:fontFamily="@font/montserrat_black"
-                    android:text="Credits & message"
+                    android:text="Credits &amp; message"
                     android:textColor="@android:color/white"
                     android:textSize="21sp" />
 

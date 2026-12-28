@@ -45,7 +45,7 @@
                 android:layout_marginTop="16dp"
                 android:maxWidth="500dp"
                 android:fontFamily="@font/montserrat_black"
-                android:text="Shop & checkout"
+                android:text="Shop &amp; checkout"
                 android:textColor="@android:color/white"
                 android:textSize="21sp" />
 
