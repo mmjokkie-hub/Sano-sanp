@@ -13,6 +13,16 @@ namespace SampCefIntegration {
         RwSurfaceProperties surfaceProps;
     };
 
+#ifdef DISABLE_SAMP_CEF
+    inline bool Initialize() { return false; }
+    inline void Process() {}
+    inline bool IsInputBlocked() { return false; }
+    inline void OnGlReset() {}
+    inline void Shutdown() {}
+
+    inline void ApplyObjectMaterials(ENTITY_TYPE *, std::vector<MaterialSwap> &) {}
+    inline void RestoreObjectMaterials(std::vector<MaterialSwap> &) {}
+#else
     bool Initialize();
     void Process();
     bool IsInputBlocked();
@@ -21,4 +31,5 @@ namespace SampCefIntegration {
 
     void ApplyObjectMaterials(ENTITY_TYPE *entity, std::vector<MaterialSwap> &swaps);
     void RestoreObjectMaterials(std::vector<MaterialSwap> &swaps);
+#endif
 }

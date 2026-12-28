@@ -33,6 +33,9 @@ FILE_LIST += $(wildcard $(LOCAL_PATH)/**/**/**/**/*.c*)
 FILE_LIST += $(wildcard $(LOCAL_PATH)/**/**/**/**/**/*.c*)
 FILE_LIST += $(wildcard $(LOCAL_PATH)/**/**/**/**/**/**/*.c*)
 
+ifeq ($(DISABLE_SAMP_CEF),1)
+FILE_LIST := $(filter-out $(LOCAL_PATH)/cef/CefIntegration.cpp,$(FILE_LIST))
+endif
 LOCAL_SRC_FILES := $(FILE_LIST:$(LOCAL_PATH)/%=%)
 
 # Bibliotecas padrões
@@ -46,6 +49,9 @@ LOCAL_STATIC_LIBRARIES := \
 # Flags de compilação
 LOCAL_CPPFLAGS := -w -s -Wall -fvisibility=default -pthread -O2 -std=c++14 -fexceptions -frtti -fstrict-aliasing -fno-omit-frame-pointer -mfloat-abi=soft -fstack-protector -fno-short-enums
 LOCAL_CFLAGS := -DRAKSAMP_CLIENT -D__cdecl= -D__stdcall= -D__fastcall=
+ifeq ($(DISABLE_SAMP_CEF),1)
+LOCAL_CFLAGS += -DDISABLE_SAMP_CEF=1
+endif
 
 # Build final
 include $(BUILD_SHARED_LIBRARY)

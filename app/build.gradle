@@ -16,6 +16,8 @@ android {
 
         multiDexEnabled true
         manifestPlaceholders = [appLabel: "News RP"]
+        def disableSampCef = (project.findProperty("disableSampCef") ?: "false").toString().equalsIgnoreCase("true")
+        buildConfigField "boolean", "ENABLE_SAMP_CEF", disableSampCef ? "false" : "true"
         buildConfigField "String", "XYRON_APK_ROLE", "\"all\""
         buildConfigField "String", "XYRON_GAME_PACKAGE", "\"com.xyron.game\""
         buildConfigField "String", "XYRON_TOOLS_PACKAGE", "\"com.xyron.game\""
@@ -84,7 +86,9 @@ dependencies {
 
     //implementation 'com.github.amitshekhariitbhu:PRDownloader:1.0.1'
     implementation project(':prdownloader')
-    implementation project(':sampcef')
+    if (!(project.findProperty('disableSampCef') ?: 'false').toString().equalsIgnoreCase('true')) {
+        implementation project(':sampcef')
+    }
     implementation 'com.android.volley:volley:1.2.1'
     implementation 'com.intuit.sdp:sdp-android:1.1.0'
 

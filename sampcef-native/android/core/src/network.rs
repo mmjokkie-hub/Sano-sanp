@@ -327,7 +327,15 @@ impl Network {
         handle_result(self.event_tx.send(event));
     }
 
+    fn net_disconnect(&mut self) {
+        if let Some(peer) = self.connection_state.peer() {
+            self.socket.disconnect(peer);
+        }
+        self.connection_state = ConnectionState::Disconnected;
+    }
+
     fn net_open_connection(&mut self, address: SocketAddr) {
+        self.net_disconnect();
         let peer = self.socket.connect(address);
         self.connection_state = ConnectionState::Auth(address, Instant::now(), peer);
 
@@ -416,25 +424,15 @@ impl Network {
                     SocketEvent::Disconnect(peer, _addr) => {
                         if peer == server_peer {
                             tracing::debug!(?peer, "CEF server disconnected");
+                            self.net_disconnect();
                             handle_result(self.event_tx.send(Event::Timeout));
-
-                            if !self.connection_state.is_auth()
-                                && let Some(addr) = self.connection_state.addr()
-                            {
-                                self.net_open_connection(addr);
-                            }
                         }
                     }
 
                     SocketEvent::ConnectionError(error) => {
                         tracing::warn!(?error, "CEF connection failed");
+                        self.net_disconnect();
                         handle_result(self.event_tx.send(Event::Timeout));
-
-                        if !self.connection_state.is_auth()
-                            && let Some(addr) = self.connection_state.addr()
-                        {
-                            self.net_open_connection(addr);
-                        }
                     }
 
                     _ => (),
@@ -442,17 +440,19 @@ impl Network {
             }
         }
 
-        if let ConnectionState::Auth(addr, time, _) = &self.connection_state
-            && time.elapsed() >= Duration::from_millis(2500)
-        {
-            tracing::debug!(server = %addr, "retrying CEF server connection");
-            self.net_open_connection(*addr);
+        if let ConnectionState::Auth(addr, time, _peer) = self.connection_state {
+            if time.elapsed() >= Duration::from_millis(5000) {
+                tracing::debug!(server = %addr, "CEF handshake timed out; waiting for backoff retry");
+                self.net_disconnect();
+                handle_result(self.event_tx.send(Event::Timeout));
+            }
         }
     }
 
     fn process_event(&mut self, event: Event) {
         match event {
             Event::Connect(host, port) => self.net_resolve_and_open(&host, port),
+            Event::Disconnect => self.net_disconnect(),
             Event::EmitEventOnServer(event, arguments) => self.net_emit_event(event, arguments),
             Event::BrowserCreated(id, code) => self.net_browser_created(id, code),
             _ => (),

@@ -14,7 +14,7 @@ use crate::static_cell::StaticCell;
 const CEF_SERVER_PORT_OFFSET: u16 = 2;
 pub const CEF_PLUGIN_VERSION: i32 = 0x00_01_00;
 const CONNECT_BACKOFF_BASE: Duration = Duration::from_secs(1);
-const CONNECT_BACKOFF_MAX: Duration = Duration::from_secs(10);
+const CONNECT_BACKOFF_MAX: Duration = Duration::from_secs(30);
 const AUDIO_SPATIAL_UPDATE_INTERVAL: Duration = Duration::from_millis(33);
 const REFERENCE_FRAMES: u64 = 10;
 
@@ -61,6 +61,7 @@ pub fn set_listener(listener: Listener) {
 
 pub enum Event {
     Connect(String, u16),
+    Disconnect,
     Timeout,
     NetworkError,
     NetworkJoined,
@@ -138,6 +139,7 @@ pub struct GameState {
 
 pub struct App {
     connected: bool,
+    connect_in_flight: bool,
     window_focused: bool,
     cef_ready: bool,
     samp_ready: bool,
@@ -193,6 +195,7 @@ impl App {
 
         App {
             connected: false,
+            connect_in_flight: false,
             cef_ready: false,
             samp_ready: false,
             window_focused: true,
@@ -278,7 +281,7 @@ impl App {
     }
 
     pub fn connect(&mut self) {
-        if self.network.is_some() {
+        if self.connected || self.connect_in_flight {
             return;
         }
 
@@ -301,10 +304,13 @@ impl App {
                 "queuing CEF server connection"
             );
 
-            let network = NetworkClient::new(self.event_tx.clone());
-            network.send(Event::Connect(host, port));
-
-            self.network = Some(network);
+            if self.network.is_none() {
+                self.network = Some(NetworkClient::new(self.event_tx.clone()));
+            }
+            if let Some(network) = self.network.as_ref() {
+                network.send(Event::Connect(host, port));
+                self.connect_in_flight = true;
+            }
             self.next_connect_attempt = now + self.connect_backoff;
         }
     }
@@ -322,7 +328,10 @@ impl App {
 
         self.manager.lock().close_all_browsers();
         self.notify_destroyed();
-        self.network.take();
+        if let Some(network) = self.network.as_ref() {
+            network.send(Event::Disconnect);
+        }
+        self.connect_in_flight = false;
         self.connected = false;
     }
 
@@ -523,6 +532,7 @@ impl App {
 
             Event::NetworkJoined => {
                 self.connected = true;
+                self.connect_in_flight = false;
                 self.bad_version_notified = false;
                 self.reset_connect_backoff();
                 tracing::info!("connected to CEF server");

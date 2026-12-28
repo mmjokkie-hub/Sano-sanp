@@ -8,5 +8,7 @@ pluginManagement {
 rootProject.name = "Medusa"
 include ':app'
 include ':prdownloader'
-include ':sampcef'
-project(':sampcef').projectDir = file('sampcef-runtime')
+if (gradle.startParameter.projectProperties['disableSampCef'] != 'true') {
+    include ':sampcef'
+    project(':sampcef').projectDir = file('sampcef-runtime')
+}

@@ -33,7 +33,6 @@ import android.widget.TextView;
 import androidx.constraintlayout.widget.ConstraintLayout;
 
 import com.akazuki.sampmobilecef.CefClientManager;
-import com.sampcef.SampCef;
 import com.akazuki.sampmobilecef.CefJavaManager;
 import com.google.firebase.crashlytics.FirebaseCrashlytics;
 import com.xyron.game.R;
@@ -601,7 +600,7 @@ public class SAMP extends com.raiferoleplay.game.game.SAMP implements CustomKeyb
         }
         ViewGroup cefContainer = mAndroidUI != null ? mAndroidUI : (ViewGroup) findViewById(android.R.id.content);
         if (cefContainer != null) {
-            SampCef.attach(this, cefContainer);
+            SampCefBridge.attach(this, cefContainer);
         }
         hideSystemUI();
         installSystemUiWatcher();
@@ -852,7 +851,7 @@ public class SAMP extends com.raiferoleplay.game.game.SAMP implements CustomKeyb
         }
         try {
             super.onResume();
-            SampCef.onResume();
+            SampCefBridge.onResume();
         } finally {
             ResumeEventDone = originalResumeEventDone;
             skipNextAutomaticLifecycleResumeEvent = false;
@@ -876,7 +875,7 @@ public class SAMP extends com.raiferoleplay.game.game.SAMP implements CustomKeyb
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (event != null && SampCef.dispatchKeyEvent(event)) {
+        if (event != null && SampCefBridge.dispatchKeyEvent(event)) {
             return true;
         }
         if (event != null) {
@@ -898,7 +897,7 @@ public class SAMP extends com.raiferoleplay.game.game.SAMP implements CustomKeyb
 
     @Override
     public void onBackPressed() {
-        if (SampCef.onBackPressed()) {
+        if (SampCefBridge.onBackPressed()) {
             return;
         }
         if (handleRuntimeBack()) {
@@ -946,7 +945,7 @@ public class SAMP extends com.raiferoleplay.game.game.SAMP implements CustomKeyb
         if (suppressAutomaticPause) {
             ResumeEventDone = false;
         }
-        SampCef.onPause();
+        SampCefBridge.onPause();
         try {
             super.onPause();
         } finally {
@@ -967,7 +966,7 @@ public class SAMP extends com.raiferoleplay.game.game.SAMP implements CustomKeyb
         uiHandler.removeCallbacks(clearAutomaticPauseResumeSuppressionRunnable);
         uiHandler.removeCallbacks(dismissMenuAfterBackgroundRunnable);
         uiHandler.removeCallbacks(dismissMenuAfterSystemUiRunnable);
-        SampCef.detach();
+        SampCefBridge.detach();
         destroyRuntimeOverlays();
         super.onDestroy();
     }
@@ -2777,7 +2776,7 @@ public class SAMP extends com.raiferoleplay.game.game.SAMP implements CustomKeyb
 
     @Override
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
-        if (SampCef.onActivityResult(requestCode, resultCode, data)) {
+        if (SampCefBridge.onActivityResult(requestCode, resultCode, data)) {
             return;
         }
         if (requestCode == VOICE_COMMAND_REQUEST) {

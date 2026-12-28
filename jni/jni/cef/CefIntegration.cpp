@@ -61,6 +61,9 @@ namespace {
     bool inputBlocked = false;
     int lastGameState = -1;
     CNetGame *trackedNetGame = nullptr;
+    char lastConnectedHost[256] = {};
+    int lastConnectedPort = 0;
+    bool connectSent = false;
 
     std::unordered_map<uint32_t, BrowserTexture> textures;
     std::unordered_map<uint32_t, std::string> textureNames;
@@ -308,10 +311,13 @@ namespace {
 
     void TrackServer() {
         if (!pNetGame) {
-            if (trackedNetGame) {
+            if (trackedNetGame || connectSent) {
                 api.connect(nullptr, 0);
                 trackedNetGame = nullptr;
                 lastGameState = -1;
+                lastConnectedHost[0] = '\0';
+                lastConnectedPort = 0;
+                connectSent = false;
             }
 
             return;
@@ -320,16 +326,37 @@ namespace {
         if (trackedNetGame != pNetGame) {
             trackedNetGame = pNetGame;
             lastGameState = -1;
+            lastConnectedHost[0] = '\0';
+            lastConnectedPort = 0;
+            connectSent = false;
         }
 
         int state = pNetGame->GetGameState();
 
         if (lastGameState == GAMESTATE_CONNECTED && state != GAMESTATE_CONNECTED) {
             api.disconnect();
+            connectSent = false;
         }
 
         lastGameState = state;
-        api.connect(pNetGame->m_szHostOrIp, static_cast<uint16_t>(pNetGame->m_iPort));
+
+        const char *host = pNetGame->m_szHostOrIp;
+        int port = pNetGame->m_iPort;
+        if (!host || host[0] == '\0' || port <= 0 || port > 65533) {
+            return;
+        }
+
+        if (!connectSent
+            || lastConnectedPort != port
+            || std::strncmp(lastConnectedHost, host, sizeof(lastConnectedHost) - 1) != 0)
+        {
+            std::strncpy(lastConnectedHost, host, sizeof(lastConnectedHost) - 1);
+            lastConnectedHost[sizeof(lastConnectedHost) - 1] = '\0';
+            lastConnectedPort = port;
+            connectSent = true;
+            FLog("sampcef: configuring CEF target %s:%d (CEF UDP %d)", host, port, port + 2);
+            api.connect(lastConnectedHost, static_cast<uint16_t>(port));
+        }
     }
 
     void UpdateGameState() {
@@ -387,6 +414,11 @@ namespace SampCefIntegration {
             dlclose(library);
             library = nullptr;
             return false;
+        }
+
+        Dl_info dlInfo{};
+        if (dladdr(reinterpret_cast<void *>(api.initialize), &dlInfo) && dlInfo.dli_fbase) {
+            FLog("libsampcef.so: 0x%lx", static_cast<unsigned long>(reinterpret_cast<uintptr_t>(dlInfo.dli_fbase)));
         }
 
         static sampcef_host_t host = {

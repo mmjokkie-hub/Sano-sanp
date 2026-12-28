@@ -253,9 +253,7 @@ static bool FindSampChatConfig()
 		}
 
 		if (!strstr(line, "libSAMP.so") &&
-			!strstr(line, "libGTASA.so") &&
-			!strstr(line, "[anon]") &&
-			!strstr(line, "[heap]"))
+			!strstr(line, "libGTASA.so"))
 		{
 			continue;
 		}
@@ -520,88 +518,50 @@ struct sigaction act3_old;
 
 extern int g_iLastProcessedSkinCollision, g_iLastProcessedEntityCollision, g_iLastRenderedObject;
 extern uintptr_t g_dwLastRetAddrCrash;
+static volatile sig_atomic_t g_inCrashHandler = 0;
+
+static void HandleCrashSignal(int signum, siginfo_t *info, void* contextPtr, const struct sigaction& oldAct)
+{
+	if (!g_inCrashHandler)
+	{
+		g_inCrashHandler = 1;
+		SampCrashLog::LogSignal(signum, info, contextPtr);
+		g_inCrashHandler = 0;
+	}
+
+	if ((oldAct.sa_flags & SA_SIGINFO) && oldAct.sa_sigaction)
+	{
+		oldAct.sa_sigaction(signum, info, contextPtr);
+	}
+	else if (oldAct.sa_handler != SIG_DFL && oldAct.sa_handler != SIG_IGN && oldAct.sa_handler != nullptr)
+	{
+		oldAct.sa_handler(signum);
+	}
+	else
+	{
+		signal(signum, SIG_DFL);
+		raise(signum);
+	}
+}
+
 void handler(int signum, siginfo_t *info, void* contextPtr)
 {
-	ucontext_t* context = (ucontext_t*)contextPtr;
-
-	if (act_old.sa_sigaction)
-	{
-		act_old.sa_sigaction(signum, info, contextPtr);
-	}
-
-	if(info->si_signo == SIGSEGV)
-	{
-		FLog("SIGSEGV | Fault address: 0x%X", info->si_addr);
-
-		PRINT_CRASH_STATES(context);
-
-		CStackTrace::printBacktrace();
-	}
-
-	return;
+	HandleCrashSignal(signum, info, contextPtr, act_old);
 }
 
 void handler1(int signum, siginfo_t *info, void* contextPtr)
 {
-	ucontext_t* context = (ucontext_t*)contextPtr;
-
-	if (act1_old.sa_sigaction)
-	{
-		act1_old.sa_sigaction(signum, info, contextPtr);
-	}
-
-if(info->si_signo == SIGABRT)
-	{
-		FLog("SIGABRT | Fault address: 0x%X", info->si_addr);
-
-		PRINT_CRASH_STATES(context);
-
-		CStackTrace::printBacktrace();
-	}
-
-	return;
+	HandleCrashSignal(signum, info, contextPtr, act1_old);
 }
 
 void handler2(int signum, siginfo_t *info, void* contextPtr)
 {
-	ucontext_t* context = (ucontext_t*)contextPtr;
-
-	if (act2_old.sa_sigaction)
-	{
-		act2_old.sa_sigaction(signum, info, contextPtr);
-	}
-
-	if(info->si_signo == SIGFPE)
-	{
-		FLog("SIGFPE | Fault address: 0x%X", info->si_addr);
-
-		PRINT_CRASH_STATES(context);
-
-		CStackTrace::printBacktrace();
-	}
-
-	return;
+	HandleCrashSignal(signum, info, contextPtr, act2_old);
 }
 
 void handler3(int signum, siginfo_t *info, void* contextPtr)
 {
-	ucontext_t* context = (ucontext_t*)contextPtr;
-
-	if (act3_old.sa_sigaction)
-	{
-		act3_old.sa_sigaction(signum, info, contextPtr);
-	}
-
-	if(info->si_signo == SIGBUS)
-	{
-		FLog("SIGBUS | Fault address: 0x%X", info->si_addr);
-
-		PRINT_CRASH_STATES(context);
-
-		CStackTrace::printBacktrace();
-	}
-
-	return;
+	HandleCrashSignal(signum, info, contextPtr, act3_old);
 }
 
 void DoInitStuff()
@@ -829,11 +789,13 @@ void MainLoop()
 
 	// Tenta localizar config do chat original do SA-MP (caso ainda nÃ£o tenha encontrado)
 	static uint32_t s_lastChatScan = 0;
-	if (!g_sampChatCfgReady)
+	static int s_chatScanAttempts = 0;
+	if (!g_sampChatCfgReady && s_chatScanAttempts < 3)
 	{
 		uint32_t now = GetTickCount();
 		if (now - s_lastChatScan > 2000)
 		{
+			++s_chatScanAttempts;
 			g_sampChatCfgReady = FindSampChatConfig();
 			s_lastChatScan = now;
 			if (g_sampChatCfgReady)
@@ -1023,6 +985,7 @@ void FLog(const char* fmt, ...)
 	char buffer[0xFF];
 	static FILE* flLog = nullptr;
 	const char* pszStorage = CGame::GetDataDirectory();
+	SampCrashLog::SetLogDirectory(pszStorage);
 cef::setGamePath(pszStorage);
 
 	if (flLog == nullptr && pszStorage != nullptr)
