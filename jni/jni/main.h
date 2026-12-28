@@ -6,6 +6,8 @@
 #include <list>
 #include <string>
 #include <sstream>
+#include <memory>
+#include <stdexcept>
 #include <unistd.h>
 #include "log.h"
 #include <jni.h>

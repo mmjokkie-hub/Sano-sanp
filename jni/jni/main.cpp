@@ -2,6 +2,8 @@
 #include <pthread.h>
 #include <cmath>
 #include <cstring>
+#include <signal.h>
+#include <sys/time.h>
 #include <sstream>
 #include <string>
 //#include <syscall.h>
@@ -520,7 +522,7 @@ extern int g_iLastProcessedSkinCollision, g_iLastProcessedEntityCollision, g_iLa
 extern uintptr_t g_dwLastRetAddrCrash;
 void handler(int signum, siginfo_t *info, void* contextPtr)
 {
-	ucontext* context = (ucontext_t*)contextPtr;
+	ucontext_t* context = (ucontext_t*)contextPtr;
 
 	if (act_old.sa_sigaction)
 	{
@@ -541,7 +543,7 @@ void handler(int signum, siginfo_t *info, void* contextPtr)
 
 void handler1(int signum, siginfo_t *info, void* contextPtr)
 {
-	ucontext* context = (ucontext_t*)contextPtr;
+	ucontext_t* context = (ucontext_t*)contextPtr;
 
 	if (act1_old.sa_sigaction)
 	{
@@ -562,7 +564,7 @@ if(info->si_signo == SIGABRT)
 
 void handler2(int signum, siginfo_t *info, void* contextPtr)
 {
-	ucontext* context = (ucontext_t*)contextPtr;
+	ucontext_t* context = (ucontext_t*)contextPtr;
 
 	if (act2_old.sa_sigaction)
 	{
@@ -583,7 +585,7 @@ void handler2(int signum, siginfo_t *info, void* contextPtr)
 
 void handler3(int signum, siginfo_t *info, void* contextPtr)
 {
-	ucontext* context = (ucontext_t*)contextPtr;
+	ucontext_t* context = (ucontext_t*)contextPtr;
 
 	if (act3_old.sa_sigaction)
 	{

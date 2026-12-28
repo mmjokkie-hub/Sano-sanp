@@ -1,6 +1,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <unistd.h>
+#include <sys/cachectl.h>
 #include <sys/mman.h>
 #include "armhook.h"
 #include "../../main.h"

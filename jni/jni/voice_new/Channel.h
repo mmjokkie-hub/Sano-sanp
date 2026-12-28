@@ -4,6 +4,8 @@
 #include "../vendor/opus/opus.h"
 #include <vector>
 #include <array>
+#include <functional>
+#include <memory>
 
 #include "Header.h"
 

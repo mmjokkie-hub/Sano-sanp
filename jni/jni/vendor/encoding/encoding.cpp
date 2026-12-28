@@ -1,4 +1,5 @@
 #include "encoding.h"
+#include <cstring>
 
 constexpr Encoding::Letter Encoding::m_letters[];
 

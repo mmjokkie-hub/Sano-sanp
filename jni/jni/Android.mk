@@ -22,7 +22,7 @@ include $(PREBUILT_STATIC_LIBRARY)
 include $(CLEAR_VARS)
 LOCAL_MODULE := libSAMP
 
-LOCAL_C_INCLUDES += $(wildcard $(LOCAL_PATH)/vendor/) $(LOCAL_PATH)/cef
+LOCAL_C_INCLUDES += $(LOCAL_PATH) $(wildcard $(LOCAL_PATH)/vendor/) $(LOCAL_PATH)/vendor/imgui/ $(LOCAL_PATH)/cef
 
 # Arquivos fonte
 FILE_LIST := $(wildcard $(LOCAL_PATH)/*.c*)
@@ -45,7 +45,7 @@ LOCAL_STATIC_LIBRARIES := \
 
 # Flags de compilação
 LOCAL_CPPFLAGS := -w -s -Wall -fvisibility=default -pthread -O2 -std=c++14 -fexceptions -frtti -fstrict-aliasing -fno-omit-frame-pointer -mfloat-abi=soft -fstack-protector -fno-short-enums
-LOCAL_CFLAGS := -DRAKSAMP_CLIENT
+LOCAL_CFLAGS := -DRAKSAMP_CLIENT -D__cdecl= -D__stdcall= -D__fastcall=
 
 # Build final
 include $(BUILD_SHARED_LIBRARY)

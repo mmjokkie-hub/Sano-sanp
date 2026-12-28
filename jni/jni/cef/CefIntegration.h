@@ -3,7 +3,7 @@
 #include <vector>
 #include "../game/RW/RenderWare.h"
 
-struct ENTITY_TYPE;
+struct _ENTITY_TYPE;
 typedef struct _ENTITY_TYPE ENTITY_TYPE;
 
 namespace SampCefIntegration {

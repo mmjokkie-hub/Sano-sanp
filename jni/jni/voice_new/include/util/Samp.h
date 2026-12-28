@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <vector>
+#include <cstddef>
 
 #pragma pack(push, 4)
 class Samp {

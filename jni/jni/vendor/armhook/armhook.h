@@ -1,4 +1,6 @@
 #pragma once
+#include <cstdint>
+#include <cstddef>
 
 /*
 	ARMHook - класс для работы с хуками на ARM-архитектуре (THUMB)
